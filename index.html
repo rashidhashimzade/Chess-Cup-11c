@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Class chess tournament</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14121a);--ink:light-dark(#17141f,#f5f2fa);--line:light-dark(#8b8696,#777085);--win:light-dark(#ffcb3d,#ffcb3d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+h2{font-size:32px;line-height:1.1;margin:0 0 20px}
+button{font:inherit;font-weight:600;color:inherit;min-height:44px;padding:6px 14px;border:1px solid currentColor;border-radius:10px;background:transparent;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{background:#17141f;color:#fff;border-color:#17141f}
+:focus-visible{outline:3px solid #3b6cf6;outline-offset:2px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:#17141f;color:#fff;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,42%)}
+header h1{font-size:clamp(34px,5.5vw,52px);line-height:1.05;margin:0 0 12px}
+header p{margin:0 0 18px;max-width:44ch}
+#msg{margin:14px 0 0;font-size:15px;min-height:1.5em}
+.board{display:grid;grid-template-columns:repeat(4,1fr);align-content:center;overflow:hidden}
+.board i{aspect-ratio:1;display:grid;place-items:center;font:normal clamp(34px,7vw,92px)/1 "Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",serif;color:#17141f}
+#tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}#tools[hidden],#gh[hidden]{display:none}#copy{background:#ffcb3d;color:#17141f}#gh{color:#ffcb3d}
+@media(max-width:560px){header{grid-template-columns:minmax(0,1fr)}.board{grid-template-columns:repeat(8,1fr);order:-1}.board i{font-size:9vw}}
+</style>
+<header>
+<div class="band"><h1>Class chess tournament</h1>
+<p>16 players, four groups. The top two in each group go through to the quarter-finals.</p>
+<div id="tools" hidden><button id="copy">Copy results</button> <button id="drop">Discard changes</button> <a id="gh" target="_blank" rel="noopener" hidden>Open results.json on GitHub</a></div>
+<p id="msg" role="status">Loading results…</p></div>
+<div class="board" id="board" aria-hidden="true"></div>
+</header>
+<style>
+#groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#groups section{padding:28px max(2.5vw,16px);color:#17141f}
+#groups h2{font-size:26px;margin:0 0 8px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 3px;text-align:center;font-weight:400;border-bottom:1px solid #17141f55}
+thead th{font-size:14px}th:first-child{text-align:left}tbody th{font-weight:600;overflow-wrap:anywhere}td:last-child{font-weight:700;font-size:20px}
+tr.top{background:#ffffff80}tr.top th{padding-left:8px}
+.fx{margin:14px 0 0;padding:0;list-style:none}
+.fx li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:4px 0}
+.fx li>:last-child{text-align:right}.fx b{min-width:44px;text-align:center}
+.fx .r{display:block;font-size:14px;padding-top:8px}
+.pick{display:flex;gap:4px}.pick button{padding:4px 8px;min-width:44px}
+.tie{margin-top:14px;padding:12px;background:#ffffff80;border-radius:10px}.tie p{margin:0 0 8px}.tie div{display:flex;flex-wrap:wrap;gap:6px}
+@media(max-width:800px){#groups{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div id="groups" aria-label="Group stage"></div>
+<style>
+#ko{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,40px)}
+#ko>div{display:flex;flex-direction:column}
+#ko h3{margin:0 0 10px;font-size:20px}
+#ko .col{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:16px}
+.m{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.m button,.m span{display:block;width:100%;text-align:left;padding:10px 14px;min-height:46px;border:0;border-radius:0;font-weight:600;overflow-wrap:anywhere}
+.m>*+*{border-top:1px solid var(--line)!important}
+.m .tbd{font-weight:400}.m .won,.m button.won{background:var(--win);color:#17141f}.m .out{text-decoration:line-through;font-weight:400}
+#champ{margin:0;font-size:24px;font-weight:700}
+@media(max-width:600px){#ko{grid-template-columns:minmax(0,1fr)}}
+.rules{background:#17141f;color:#fff}.rules ul{margin:0;padding-left:20px;max-width:68ch}.rules li{margin-bottom:8px}
+</style>
+<section class="band"><h2>Knockout</h2><div id="ko"></div></section>
+<section class="band rules"><h2>Rules</h2><ul>
+<li>Everyone plays the other three players in their group once. The player on the left has White.</li>
+<li>Win 3 points, draw 1 point, loss 0 points.</li>
+<li>Level on points: first, results between the tied players. Then the strength of the opponents you scored against: the full points of everyone you beat, plus half the points of everyone you drew with.</li>
+<li>Still level: a quick play-off game decides.</li>
+<li>Knockout games need a winner. After a draw, swap colours and play again.</li>
+</ul></section>
+<script>
+{
+const G=[['Edalet','Ulvi','Ekber','Ugur'],['Okan','Eli','Emil','Nurcan'],['Meryem','Seccad','Rashid','Artogrul'],['Riyad','Siyavus','Ismayil','Azer']];
+const P=G.flat(),col=['#ffcb3d','#ff8f7a','#7cc8ff','#8fe0b0'];
+const FX=[[0,3],[1,2],[3,2],[0,1],[1,3],[2,0]]; // [white, black], two games per round
+const QF=[[0,1,1,2],[2,1,3,2],[1,1,0,2],[3,1,2,2]]; // group, place, group, place
+const $=i=>document.getElementById(i);
+let R={},live={},editing=false,ready=false;
+const el=(t,a={},...k)=>{const e=document.createElement(t);for(const x in a)x==='on'?e.addEventListener('click',a[x]):x==='text'?e.textContent=a[x]:e.setAttribute(x,a[x]);e.append(...k);return e};
+$('board').innerHTML=[...'♜♞♝♛♟♟♟♟'].map((c,i)=>`<i style="background:${(i+(i>>2))%2?'#fff':col[i%4]}">${c}\uFE0E</i>`).join('');
+
+function table(g){
+  const t=G[g].map((n,i)=>({id:g*4+i,p:0,w:0,d:0,l:0,pts:0,h:0,sb:0})),games=[];
+  FX.forEach(([a,b],i)=>{const r=R[`g${g}-${i}`]?.r;if(!['w','d','b'].includes(r))return;
+    const A=r==='w'?3:r==='d'?1:0,B=r==='b'?3:r==='d'?1:0;games.push([a,b,A],[b,a,B])});
+  for(const [a,,s] of games){t[a].p++;t[a].pts+=s;t[a][s===3?'w':s?'d':'l']++}
+  for(const [a,b,s] of games){if(t[a].pts===t[b].pts)t[a].h+=s;t[a].sb+=s===3?t[b].pts:s?t[b].pts/2:0}
+  const cmp=(x,y)=>y.pts-x.pts||y.h-x.h||y.sb-x.sb;
+  t.sort((x,y)=>cmp(x,y)||x.id-y.id);
+  const done=games.length===12;let tie=null;
+  if(done)for(let i=0;i<2;i++){let j=i;while(j<3&&!cmp(t[i],t[j+1]))j++;
+    if(j>i){const c=t.slice(i,j+1),key=c.map(x=>x.id).join('-'),s=R[`tb${g}`],o=s?.key===key&&Array.isArray(s.order)?s.order:[];
+      const pos=x=>{const k=o.indexOf(x.id);return k<0?99:k};
+      t.splice(i,c.length,...c.sort((x,y)=>pos(x)-pos(y)||x.id-y.id));
+      tie={key,ids:c.map(x=>x.id),order:o,open:o.length<c.length-1};break}}
+  return{t,done,tie,ok:done&&!tie?.open};
+}
+// Your changes stay in this browser until you paste them into results.json on GitHub.
+const same=(a,b)=>JSON.stringify(Object.entries(a).sort())===JSON.stringify(Object.entries(b).sort());
+const text=()=>JSON.stringify(Object.fromEntries(Object.entries(R).sort()),null,1);
+const say=()=>{$('msg').textContent=!ready?'Results could not be loaded. Reload the page.':editing?(same(R,live)?'Tap a result to change it. Tap it again to clear it.':'You have changes that are not on the site yet. Copy them, then paste them into results.json on GitHub.'):Object.keys(live).length?'':'No games played yet.'};
+function put(id,data){
+  if(!ready)return;
+  R={...R};if(data)R[id]=data;else delete R[id];
+  try{localStorage.setItem('chess-draft',JSON.stringify({live,R}))}catch{}
+  draw();say();
+}
+function draw(){
+  const f=document.activeElement?.id,T=G.map((_,g)=>table(g));
+  $('groups').replaceChildren(...T.map((s,g)=>{
+    const body=el('tbody',{},...s.t.map((x,i)=>el('tr',i<2&&(s.ok||x.p)?{class:'top'}:{},el('th',{scope:'row',text:P[x.id]}),...[x.p,x.w,x.d,x.l,x.pts].map(v=>el('td',{text:v})))));
+    const head=el('thead',{},el('tr',{},...[['Player'],['P','Played'],['W','Won'],['D','Drawn'],['L','Lost'],['Pts','Points']].map(([a,b])=>el('th',{scope:'col',text:a,...(b?{title:b}:{})}))));
+    const list=el('ul',{class:'fx'});
+    FX.forEach(([a,b],i)=>{const id=`g${g}-${i}`,r=R[id]?.r;
+      if(i%2===0)list.append(el('li',{class:'r',text:'Round '+(i/2+1)}));
+      const mid=editing?el('span',{class:'pick'},...[['w','1–0',G[g][a]+' wins'],['d','½','Draw'],['b','0–1',G[g][b]+' wins']].map(([k,x,l])=>el('button',{id:id+k,text:x,'aria-label':l,'aria-pressed':r===k,on:()=>put(id,r===k?null:{r:k})})))
+        :el('b',{text:{w:'1–0',d:'½–½',b:'0–1'}[r]||'–'});
+      list.append(el('li',{},el('span',{text:G[g][a]}),mid,el('span',{text:G[g][b]})))});
+    const sec=el('section',{style:'background:'+col[g]},el('h2',{text:'Group '+(g+1)}),el('table',{},head,body),list);
+    if(s.tie&&(s.tie.open||editing)){const {key,ids,order}=s.tie,b=el('div',{class:'tie'},el('p',{text:s.tie.open?'Play-off needed: '+ids.map(i=>P[i]).join(', '):'Play-off order: '+s.t.filter(x=>ids.includes(x.id)).map(x=>P[x.id]).join(', ')}));
+      if(editing)b.append(el('div',{},...(s.tie.open?ids.filter(i=>!order.includes(i)).map(i=>el('button',{id:`tb${g}-${i}`,text:P[i]+(order.length?' next':' first'),on:()=>put('tb'+g,{key,order:[...order,i]})})):[]),...(order.length?[el('button',{id:'tbx'+g,text:'Reset play-off',on:()=>put('tb'+g,null)})]:[])));
+      sec.append(b)}
+    return sec}));
+  const q=(g,p)=>T[g].ok?{id:T[g].t[p-1].id}:{label:(p===1?'Winner':'Runner-up')+', group '+(g+1)};
+  const mk=(id,a,b)=>{const w=R[id]?.w,v=a.id!=null&&b.id!=null&&(w===a.id||w===b.id)?w:null;return{id,a,b,w:v}};
+  const nx=(m,l)=>m.w!=null?{id:m.w}:{label:l};
+  const qf=QF.map(([a,p,b,r],i)=>mk('q'+i,q(a,p),q(b,r)));
+  const sf=[0,1].map(i=>mk('s'+i,nx(qf[2*i],'Winner, quarter-final '+(2*i+1)),nx(qf[2*i+1],'Winner, quarter-final '+(2*i+2))));
+  const fi=mk('f',nx(sf[0],'Winner, semi-final 1'),nx(sf[1],'Winner, semi-final 2'));
+  const box=m=>el('div',{class:'m'},...[m.a,m.b].map((s,i)=>{
+    const c=s.id==null?'tbd':m.w==null?'':m.w===s.id?'won':'out',t=s.id==null?s.label:P[s.id];
+    return editing&&m.a.id!=null&&m.b.id!=null?el('button',{id:m.id+'-'+i,class:c,text:t,'aria-label':t+' wins',on:()=>put(m.id,m.w===s.id?null:{w:s.id})}):el('span',{class:c,text:t})}));
+  const colm=(t,ms,...x)=>el('div',{},el('h3',{text:t}),el('div',{class:'col'},...ms.map(box),...x));
+  $('ko').replaceChildren(colm('Quarter-finals (1/4)',qf),colm('Semi-finals (1/2)',sf),colm('Final',[fi],...(fi.w!=null?[el('p',{id:'champ',text:'Champion: '+P[fi.w]})]:[])));
+  if(f&&f!==document.activeElement?.id)$(f)?.focus({preventScroll:true});
+}
+function mode(){
+  editing=ready&&location.hash==='#edit';$('tools').hidden=!editing;R=live;
+  if(editing)try{const d=JSON.parse(localStorage.getItem('chess-draft'));if(d&&same(d.live,live))R=d.R}catch{}
+  draw();say();
+}
+$('copy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(text());$('msg').textContent='Copied. Now paste it into results.json on GitHub, replacing everything there, and commit.'}
+  catch{prompt('Copy this text:',text())}
+});
+$('drop').addEventListener('click',()=>{try{localStorage.removeItem('chess-draft')}catch{}R=live;draw();say()});
+if(location.hostname.endsWith('.github.io')){
+  const u=location.hostname.split('.')[0],r=location.pathname.split('/').filter(x=>x&&!x.endsWith('.html'))[0]||location.hostname;
+  $('gh').href=`https://github.com/${u}/${r}/edit/main/results.json`;$('gh').hidden=false;
+}
+addEventListener('hashchange',mode);
+draw();
+fetch('results.json?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{live=d;ready=true}).catch(()=>{}).then(mode);
+}
+</script>
+</body></html>
